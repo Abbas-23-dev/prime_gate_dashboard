@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/(default)/documents/users/$(request.auth.uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && firestore.exists(userDocPath())
+        && (
+          firestore.get(userDocPath()).data.role == 'admin'
+          || firestore.get(userDocPath()).data.role == 'Admin'
+          || firestore.get(userDocPath()).data.role == 'ADMIN'
+        );
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function underMaxImageSize() {
+      return request.resource.size < 6 * 1024 * 1024;
+    }
+
+    /** Signature images uploaded by the signed-in user (see `lib/storage.ts`). */
+    match /material-issue-signatures/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && isImage()
+        && underMaxImageSize();
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    /** Form-related images; resumable uploads use create+update. Deletes: admins only. */
+    match /material-issue-forms/{formId}/images/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && isImage()
+        && underMaxImageSize();
+      allow delete: if signedIn() && isAdmin();
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

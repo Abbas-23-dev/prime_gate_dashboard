@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@config "../tailwind.config.ts";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ----- Responsive layout helpers ----- */
+@layer components {
+  /** Page headings: scales sm → xl */
+  .page-title {
+    @apply text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl lg:text-3xl xl:text-4xl;
+  }
+  .page-subtitle {
+    @apply mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 md:text-base xl:text-lg;
+  }
+  /** Actions — min 44px height; use .touch-icon for 44×44 icon-only controls */
+  .touch-btn {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium;
+  }
+  .touch-icon {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg;
+  }
+  .touch-btn-sm {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-semibold uppercase tracking-wide sm:px-4 sm:text-sm;
+  }
+  /** Form fields: comfortable tap height; text-base on small screens reduces iOS input zoom */
+  .form-field {
+    @apply min-h-11 w-full border border-zinc-400 bg-white px-3 py-2.5 text-base outline-none transition-colors focus:border-zinc-900 focus:ring-1 focus:ring-zinc-400 md:text-sm dark:border-zinc-600 dark:bg-zinc-950 dark:focus:border-zinc-300 dark:focus:ring-zinc-500;
+  }
+  /** Rounded variant for dashboard filters / login */
+  .form-control {
+    @apply min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base text-zinc-900 shadow-sm outline-none transition-colors focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 md:text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500;
+  }
+  /** Dense inputs inside bordered table cells */
+  .form-field-cell {
+    @apply min-h-11 w-full border-0 bg-transparent px-2 py-2 text-base outline-none focus:ring-1 focus:ring-inset focus:ring-zinc-400 md:min-h-0 md:py-1.5 md:text-sm dark:focus:ring-zinc-500 print:min-h-0 print:py-1.5 print:text-sm;
+  }
+  /** Horizontal scroll for wide tables on narrow viewports */
+  .table-scroll {
+    @apply -mx-4 w-[calc(100%+2rem)] max-w-[100vw] overflow-x-auto sm:mx-0 sm:w-full sm:max-w-none print:mx-0 print:w-full print:max-w-none;
+  }
+}
+
+/* ----- Print: A4, hide chrome, keep form ----- */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  [data-print-exclude] {
+    display: none !important;
+  }
+
+  [data-print-main] {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  .dashboard-layout-root {
+    background: #fff !important;
+    min-height: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .printable-material-form,
+  .printable-material-form * {
+    color: #000 !important;
+  }
+
+  .printable-material-form table thead {
+    display: table-header-group;
+  }
+
+  .printable-material-form tbody tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .printable-material-form article > header,
+  .printable-material-form article > .grid:first-of-type {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

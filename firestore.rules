@@ -1,0 +1,137 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(userDocPath())
+        && (
+          get(userDocPath()).data.role == 'admin'
+          || get(userDocPath()).data.role == 'Admin'
+          || get(userDocPath()).data.role == 'ADMIN'
+        );
+    }
+
+    /** Align with app queries: always use `limit(n)` with n ≤ 1000 on this collection. */
+    function materialFormsListAllowed() {
+      return request.query.limit != null
+        && request.query.limit > 0
+        && request.query.limit <= 1000;
+    }
+
+    /** Core shape for `material-issue-forms` (see `types/index.ts`). */
+    function validMaterialFormData() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+          'id', 'date', 'project', 'siteId', 'receiverCompany', 'receiverName',
+          'requestedBy', 'sentThrough', 'contactNumber', 'vehicleNumber',
+          'items', 'issuedBy', 'receivedBy', 'createdAt'
+        ])
+        && d.id is string
+        && d.id.size() > 0
+        && d.id.size() <= 128
+        && d.date is string
+        && d.date.size() >= 10
+        && d.date.size() <= 32
+        && d.project is string
+        && d.project.size() <= 500
+        && d.siteId is string
+        && d.siteId.size() <= 200
+        && d.receiverCompany is string
+        && d.receiverCompany.size() <= 300
+        && d.receiverName is string
+        && d.receiverName.size() <= 200
+        && d.requestedBy is string
+        && d.requestedBy.size() <= 200
+        && d.sentThrough is string
+        && d.sentThrough.size() <= 200
+        && d.contactNumber is string
+        && d.contactNumber.size() <= 80
+        && d.vehicleNumber is string
+        && d.vehicleNumber.size() <= 80
+        && d.issuedBy is string
+        && d.issuedBy.size() <= 200
+        && d.receivedBy is string
+        && d.receivedBy.size() <= 200
+        && d.createdAt is string
+        && d.createdAt.size() >= 10
+        && d.createdAt.size() <= 64
+        && d.items is list
+        && d.items.size() >= 1
+        && d.items.size() <= 250
+        && validFirstLineItem(d)
+        && optionalStringsBounded(d)
+        && d.keys().size() <= 32;
+    }
+
+    /** Sample first row + caps; deep per-row validation belongs in app / Cloud Functions. */
+    function validFirstLineItem(d) {
+      let row = d.items[0];
+      return row is map
+        && row.keys().hasAll(['sn', 'itemCode', 'itemDescription', 'qty', 'unit', 'remarks'])
+        && (row.sn is int || row.sn is float)
+        && row.itemCode is string
+        && row.itemCode.size() <= 200
+        && row.itemDescription is string
+        && row.itemDescription.size() <= 2000
+        && row.unit is string
+        && row.unit.size() <= 64
+        && row.remarks is string
+        && row.remarks.size() <= 2000
+        && (row.qty is number || row.qty is int);
+    }
+
+    function optionalStringsBounded(d) {
+      return (!d.keys().hasAny(['miFrom']) || (d.miFrom is string && d.miFrom.size() <= 500))
+        && (!d.keys().hasAny(['issuedBySignature'])
+          || (d.issuedBySignature is string && d.issuedBySignature.size() <= 8192))
+        && (!d.keys().hasAny(['issuedByDate'])
+          || (d.issuedByDate is string && d.issuedByDate.size() <= 32))
+        && (!d.keys().hasAny(['receivedById'])
+          || (d.receivedById is string && d.receivedById.size() <= 120))
+        && (!d.keys().hasAny(['receivedByMobile'])
+          || (d.receivedByMobile is string && d.receivedByMobile.size() <= 80))
+        && (!d.keys().hasAny(['receivedByDate'])
+          || (d.receivedByDate is string && d.receivedByDate.size() <= 32))
+        && (!d.keys().hasAny(['receivedBySignature'])
+          || (d.receivedBySignature is string && d.receivedBySignature.size() <= 8192))
+        && (!d.keys().hasAny(['status']) || (d.status is string && d.status.size() <= 64))
+        && (!d.keys().hasAny(['updatedAt'])
+          || (d.updatedAt is string && d.updatedAt.size() <= 64))
+        && (!d.keys().hasAny(['updatedBy'])
+          || (d.updatedBy is string && d.updatedBy.size() <= 200))
+        && (!d.keys().hasAny(['updatedByEmail'])
+          || (d.updatedByEmail is string && d.updatedByEmail.size() <= 320));
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create, update, delete: if false;
+    }
+
+    match /material-issue-forms/{formId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && materialFormsListAllowed();
+      allow create: if signedIn()
+        && formId == request.resource.data.id
+        && validMaterialFormData();
+      allow update: if signedIn()
+        && formId == request.resource.data.id
+        && validMaterialFormData();
+      allow delete: if signedIn() && isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
